@@ -1,0 +1,370 @@
+{
+ "_comment": "Цены утверждены Собственником 21.12.2026; 23.12.2026: матрас 2 стороны ×1.4, допуслуги по типам (for), минимальный заказ (min_order). Изменять через админ-панель.",
+ "soil": {
+  "light": 0,
+  "medium": 20,
+  "heavy": 50
+ },
+ "regions": {
+  "almaty": {
+   "name": "Алматы",
+   "country": "kz",
+   "currency": "₸",
+   "vat": 16,
+   "items": {
+    "sofa_2": {
+     "group": "sofa",
+     "name": "Диван 2-местный",
+     "price": 13000
+    },
+    "sofa_3": {
+     "group": "sofa",
+     "name": "Диван 3-местный",
+     "price": 17000
+    },
+    "sofa_4": {
+     "group": "sofa",
+     "name": "Диван 4-местный",
+     "price": 20000
+    },
+    "corner_2": {
+     "group": "sofa",
+     "name": "Угловой (2 места + угол)",
+     "price": 22000
+    },
+    "corner_3": {
+     "group": "sofa",
+     "name": "Угловой (3 места + угол)",
+     "price": 25000
+    },
+    "corner_4": {
+     "group": "sofa",
+     "name": "Угловой (4 места + угол)",
+     "price": 30000
+    },
+    "u_shape": {
+     "group": "sofa",
+     "name": "П-образный (6 мест)",
+     "price": 35000
+    },
+    "sleep_place": {
+     "group": "sofa_extra",
+     "name": "Спальное место",
+     "price": 7000
+    },
+    "armchair": {
+     "group": "chair",
+     "name": "Кресло",
+     "price": 3200
+    },
+    "armchair_bed": {
+     "group": "chair",
+     "name": "Кресло-кровать",
+     "price": 4500
+    },
+    "chair_plain": {
+     "group": "chair",
+     "name": "Стул без спинки",
+     "price": 600
+    },
+    "chair_soft": {
+     "group": "chair",
+     "name": "Стул с мягкой спинкой",
+     "price": 900
+    },
+    "mattress_1": {
+     "group": "mattress",
+     "name": "Матрас 1-спальный (1 сторона)",
+     "price": 4000
+    },
+    "mattress_15": {
+     "group": "mattress",
+     "name": "Матрас 1,5-спальный (1 сторона)",
+     "price": 5500
+    },
+    "mattress_2": {
+     "group": "mattress",
+     "name": "Матрас 2-спальный (1 сторона)",
+     "price": 7000
+    },
+    "carpet": {
+     "group": "carpet",
+     "name": "Ковёр",
+     "price": 800,
+     "unit": "м²"
+    },
+    "carpeting": {
+     "group": "carpet",
+     "name": "Ковролин",
+     "price": 800,
+     "unit": "м²"
+    }
+   },
+   "extras": {
+    "stain": {
+     "name": "Сложное пятно (кровь, кофе, вино)",
+     "price": 2500,
+     "unit": "шт.",
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "urine": {
+     "name": "Удаление запаха мочи",
+     "price": 5000,
+     "unit": "м²",
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress"
+     ]
+    },
+    "pet_hair": {
+     "name": "Удаление шерсти животных",
+     "price": 5000,
+     "unit": "пог. м",
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "drawer": {
+     "name": "Чистка ящика",
+     "price": 1000,
+     "unit": "шт.",
+     "for": [
+      "sofa"
+     ]
+    },
+    "antibac": {
+     "name": "Антибактериальная обработка",
+     "on_request": true,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "drying": {
+     "name": "Сушка",
+     "on_request": true,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "renovation": {
+     "name": "Чистка после ремонта",
+     "percent": 35,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "late": {
+     "name": "Работа после 21:00",
+     "price": 5000,
+     "per_order": true,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    }
+   },
+   "min_order": 7000
+  },
+  "batumi": {
+   "name": "Батуми",
+   "country": "ge",
+   "currency": "₾",
+   "vat": 18,
+   "items": {
+    "sofa_2": {
+     "group": "sofa",
+     "name": "Диван 2-местный",
+     "price": 80
+    },
+    "sofa_3": {
+     "group": "sofa",
+     "name": "Диван 3-местный",
+     "price": 100
+    },
+    "sofa_4": {
+     "group": "sofa",
+     "name": "Диван 4-местный",
+     "price": 120
+    },
+    "corner_2": {
+     "group": "sofa",
+     "name": "Угловой (2 места + угол)",
+     "price": 120
+    },
+    "corner_3": {
+     "group": "sofa",
+     "name": "Угловой (3 места + угол)",
+     "price": 150
+    },
+    "corner_4": {
+     "group": "sofa",
+     "name": "Угловой (4 места + угол)",
+     "price": 165
+    },
+    "u_shape": {
+     "group": "sofa",
+     "name": "П-образный (4–6 мест)",
+     "price": 180
+    },
+    "sleep_place": {
+     "group": "sofa_extra",
+     "name": "Спальное место",
+     "price": 40
+    },
+    "armchair": {
+     "group": "chair",
+     "name": "Кресло",
+     "price": 30
+    },
+    "armchair_bed": {
+     "group": "chair",
+     "name": "Кресло-кровать",
+     "price": 40
+    },
+    "chair_plain": {
+     "group": "chair",
+     "name": "Стул без спинки",
+     "price": 10
+    },
+    "chair_soft": {
+     "group": "chair",
+     "name": "Стул с мягкой спинкой",
+     "price": 20
+    },
+    "mattress_1": {
+     "group": "mattress",
+     "name": "Матрас 1-спальный",
+     "price": 50
+    },
+    "mattress_15": {
+     "group": "mattress",
+     "name": "Матрас 1,5-спальный",
+     "price": 65
+    },
+    "mattress_2": {
+     "group": "mattress",
+     "name": "Матрас 2-спальный",
+     "price": 80
+    },
+    "carpet": {
+     "group": "carpet",
+     "name": "Ковёр",
+     "price": 20,
+     "unit": "м²"
+    },
+    "carpeting": {
+     "group": "carpet",
+     "name": "Ковролин",
+     "price": 5,
+     "unit": "м²"
+    }
+   },
+   "extras": {
+    "stain": {
+     "name": "Сложное пятно",
+     "price": 10,
+     "unit": "шт.",
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "urine": {
+     "name": "Удаление запаха мочи",
+     "price": 20,
+     "unit": "м²",
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress"
+     ]
+    },
+    "pet_hair": {
+     "name": "Удаление шерсти животных",
+     "price": 15,
+     "unit": "пог. м",
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "drawer": {
+     "name": "Чистка ящика",
+     "price": 10,
+     "unit": "шт.",
+     "for": [
+      "sofa"
+     ]
+    },
+    "antibac": {
+     "name": "Антибактериальная обработка",
+     "on_request": true,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "drying": {
+     "name": "Принудительная сушка",
+     "percent": 30,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "renovation": {
+     "name": "Чистка после ремонта",
+     "percent": 35,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    },
+    "late": {
+     "name": "Работа после 21:00",
+     "price": 20,
+     "per_order": true,
+     "for": [
+      "sofa",
+      "carpet",
+      "mattress",
+      "chair"
+     ]
+    }
+   },
+   "min_order": 50
+  }
+ },
+ "mattress_two_sides": 1.4,
+ "_version": "15fb8c3d08d2"
+}

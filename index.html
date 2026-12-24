@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jasmin Clean — расчёт стоимости</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<img class="logo" src="img/logo.jpg" alt="Jasmin Clean">
+<div class="city" id="city"></div>
+
+<section id="pick">
+ <h2>Что почистить?</h2>
+ <div class="grid" id="services"></div>
+</section>
+
+<section id="editor" class="hidden">
+ <h2 id="ed-title"></h2>
+ <div id="kinds"></div>
+ <div id="params"></div>
+ <h2>Загрязнение</h2>
+ <div class="chips" id="soil"></div>
+ <h2>Дополнительно</h2>
+ <div id="extras"></div>
+ <button class="btn" id="add" type="button">Добавить в расчёт</button>
+ <button class="btn ghost" id="cancel" type="button">Отмена</button>
+</section>
+
+<section id="cartbox" class="hidden">
+ <h2>Ваш расчёт</h2>
+ <div class="cart">
+  <div id="cart"></div>
+  <div id="late"></div>
+  <div class="total"><span>Итого</span><b id="total"></b></div>
+  <p class="warn hidden" id="minw"></p>
+  <p class="note" id="req"></p>
+  <p class="note">Цена предварительная: окончательную назовём на месте по факту, до начала работы. Удаление пятен — без гарантии полного результата. Подготовьте, пожалуйста, для мастера розетку и воду.</p>
+ </div>
+ <button class="btn ghost" id="more" type="button">Добавить ещё предмет</button>
+ <button class="btn" id="send" type="button">Отправить расчёт в чат</button>
+ <p class="note">Телефон и адрес бот спросит в чате. Здесь мы их не собираем.</p>
+</section>
+
+<p class="note hidden" id="err"></p>
+<script src="app.js"></script>
+</body>
+</html>

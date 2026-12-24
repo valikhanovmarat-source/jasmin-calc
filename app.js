@@ -123,8 +123,8 @@
     $('total').textContent = money(res.total);
     $('minw').classList.toggle('hidden', !res.topup);
     $('minw').textContent = res.topup ? `Минимальная стоимость выезда — ${money(res.min)}.` : '';
-    const req = res.rows.flatMap(r => r.req);
-    $('req').textContent = req.length ? `Без учёта позиций по запросу: ${req.join(', ')}. Их цену назовёт менеджер.` : '';
+    const req = [...new Set(res.rows.flatMap(r => r.req))];  // одна услуга у нескольких предметов — один раз
+    $('req').textContent = req.length ? `Без учёта услуг по запросу: ${req.join(', ')}. Их цену назовёт менеджер.` : '';
     $('cartbox').classList.remove('hidden');
   }
 

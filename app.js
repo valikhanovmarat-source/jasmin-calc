@@ -13,7 +13,9 @@
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const pyRound = x => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
-  const money = v => pyRound(v).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ' + R.currency;
+  const SCREEN = 6;  // версия формата prices.json, с которой умеет считать этот экран
+  // «не число» не показываем никогда: нет цены — значит «по запросу»
+  const money = v => Number.isFinite(+v) ? pyRound(+v).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ' + R.currency : 'по запросу';
 
   function itemCalc(it) {
     const p = it.p, svc = it.service;
@@ -205,7 +207,13 @@
   });
 
   if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#0C0B0A'); tg.setBackgroundColor('#0C0B0A'); } catch (e) { /* старые версии Telegram */ } }
-  fetch('prices.json', {cache: 'no-store'}).then(r => r.json()).then(j => {
+  fetch('prices.json?v=' + SCREEN + '&t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(j => {
+    if (j._screen !== SCREEN) {  // файлы экрана разных версий: не считаем, просим открыть заново
+      $('pick').classList.add('hidden');
+      $('err').textContent = 'Экран расчёта обновляется. Закройте его и откройте снова кнопкой в боте через пару минут. Посчитать можно и в чате.';
+      $('err').classList.remove('hidden');
+      return;
+    }
     P = j; R = P.regions[region];
     $('city').textContent = 'Город: ' + CITY[region];
     renderServices();

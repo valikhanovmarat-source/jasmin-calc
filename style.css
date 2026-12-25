@@ -54,3 +54,5 @@ input:focus,button:focus-visible{outline:2px solid var(--green);outline-offset:2
 body{max-width:560px;margin-left:auto;margin-right:auto}
 h2,.note,.warn{text-align:center}
 .svc{text-align:center}
+.step .qty{width:52px;height:40px;text-align:center;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit;padding:0}
+.opt.soon{opacity:.45;cursor:default}

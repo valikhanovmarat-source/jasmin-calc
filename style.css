@@ -56,3 +56,38 @@ h2,.note,.warn{text-align:center}
 .svc{text-align:center}
 .step .qty{width:52px;height:40px;text-align:center;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit;padding:0}
 .opt.soon{opacity:.45;cursor:default}
+
+/* v7: панель — заголовок с логотипом, вкладки, цвет этапов (всегда с подписью), обод у выбранного окна */
+:root{--st-new:#7DB4FF;--st-confirmed:#7FCF8F;--st-pending:#E6B84D;--st-refused:#F2946A;--st-in_work:#C3A2FF;--st-done:#D9B26F;--st-cancelled:#9AA0AA}
+.top{display:flex;align-items:center;justify-content:space-between;padding:8px 0 2px}
+.logo-s{height:42px;width:auto;display:block}
+.top .city{margin:0;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold)}
+h1.mode{font-family:Lora,Georgia,serif;font-size:26px;margin:2px 0 0;text-align:left}
+.sub{color:var(--muted);font-size:14px;margin-bottom:8px}
+.tabs{display:flex;gap:6px;margin:6px 0 10px}
+.tabs button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
+.tabs button.on{background:var(--gold);border-color:var(--gold);color:#0C0B0A;font-weight:600}
+.stages{display:flex;border:1px solid var(--line);border-radius:12px;padding:8px 4px;margin:6px 0}
+.stages div{flex:1;text-align:center;font-size:11px}
+.stages div i{display:block;width:10px;height:10px;border-radius:50%;margin:0 auto 3px;border:1.5px solid currentColor}
+.stages div.done i{background:currentColor}
+.stages div.now{font-weight:600}
+.banner{border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:600;border:1px solid currentColor;background:#141310}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.c-new{color:var(--st-new)}.c-confirmed{color:var(--st-confirmed)}.c-pending{color:var(--st-pending)}.c-refused,.c-no_chat{color:var(--st-refused)}
+.c-in_work{color:var(--st-in_work)}.c-done{color:var(--st-done)}.c-cancelled{color:var(--st-cancelled)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0}
+.box.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0}
+.li small{display:block;color:var(--muted);font-size:12px}
+.li .r{text-align:right;white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 0;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.row:last-child{border-bottom:0}
+.row small{display:block;color:var(--muted);font-size:12px}
+.was{color:var(--muted);text-decoration:line-through}
+.big{font-size:20px;font-weight:600;color:var(--gold)}
+.btn.sm{min-height:46px;font-size:15px;margin-top:8px}
+.btn.dis{background:#1a1d24;color:#9aa0aa;border:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#days button,#hours button{flex:0 0 calc(25% - 6px);min-width:0;padding:0 4px;font-size:14px}

@@ -1,6 +1,7 @@
 // Jasmin Clean — экран расчёта внутри Telegram (мини-приложение).
 // Считает по тем же правилам, что app/pricing.py. Окончательную сумму бот пересчитывает сам и сумме со страницы не доверяет.
-// Имя, телефон и адрес здесь не собираются: их спрашивает бот в чате.
+// Панель v7: режимы calc (расчёт и оформление), my (мой заказ заказчика), g (заказы менеджера и собственника).
+// Данные приходят в ссылке (без имени и телефона), ответ уходит боту через sendData. Права и суммы проверяет бот.
 {
   const tg = window.Telegram && window.Telegram.WebApp;
   const $ = id => document.getElementById(id);
@@ -8,8 +9,12 @@
   const SOIL = [['light', 'Лёгкое'], ['medium', 'Среднее +20%'], ['heavy', 'Сильное +50%']];
   const SOIL_RU = {light: 'лёгкое', medium: 'среднее', heavy: 'сильное'};
   const CITY = {almaty: 'Алматы', batumi: 'Батуми'};
-  const region = new URLSearchParams(location.search).get('r') === 'batumi' ? 'batumi' : 'almaty';
-  let P = null, R = null, cur = null, items = [], late = false;
+  const Q = new URLSearchParams(location.search);
+  let region = Q.get('r') === 'batumi' ? 'batumi' : 'almaty';
+  const MODE = ['my', 'g'].includes(Q.get('m')) ? Q.get('m') : 'calc';
+  const D = (() => { try { const b = (Q.get('d') || '').replace(/-/g, '+').replace(/_/g, '/'); if (!b) return {};
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + '='.repeat((4 - b.length % 4) % 4)), c => c.charCodeAt(0)))); } catch (e) { return {}; } })();
+  let P = null, R = null, cur = null, items = [], late = false, FIX = null, day = null, hour = null;
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const pyRound = x => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
@@ -156,11 +161,157 @@
   }
 
   function show(id) {
-    for (const s of ['pick', 'editor']) $(s).classList.toggle('hidden', s !== id);
+    for (const s of ['pick', 'editor', 'form', 'my', 'mgr', 'mgro']) $(s).classList.toggle('hidden', s !== id);
+    $('fixbar').classList.toggle('hidden', !FIX || !['pick', 'editor'].includes(id));
+    if (['form', 'my', 'mgr', 'mgro'].includes(id)) { $('cartbox').classList.add('hidden'); return; }
     if (id === 'editor') $('cartbox').classList.add('hidden'); else renderCart();
   }
 
   function toast(t) { if (tg && tg.showAlert) tg.showAlert(t); else { $('err').textContent = t; $('err').classList.remove('hidden'); } }
+
+  function canSend() {
+    if (!tg || typeof tg.sendData !== 'function' || !tg.platform || tg.platform === 'unknown') { toast('Откройте панель из бота Jasmin Clean кнопкой внизу чата.'); return false; }
+    return true;
+  }
+  function post(obj) {  // окно закроется, ответ придёт боту
+    const data = JSON.stringify(obj);
+    // предел Telegram — 4096 байт; кириллица — 2 байта на знак
+    if (new TextEncoder().encode(data).length > 4000) { toast('Слишком много данных для одного раза. Уберите часть предметов.'); return; }
+    if (canSend()) tg.sendData(data);
+  }
+  function ask(text, fn) {  // переспрос: Telegram 6.2+ — своё окно, иначе окно браузера
+    try { if (tg && tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) { tg.showConfirm(text, ok => ok && fn()); return; } } catch (e) { /* старый Telegram */ }
+    if (window.confirm(text)) fn();
+  }
+
+  // ---------- общие части панели ----------
+  const ST = {new: 'Принят', confirmed: 'Подтверждён', pending: 'Ждём согласия', refused: 'Не согласен', no_chat: 'Согласовать по телефону',
+              in_work: 'Выполняется', done: 'Выполнен', cancelled: 'Отменён'};
+  const STM = Object.assign({}, ST, {new: 'Нужно подтвердить', refused: 'Клиент не согласен'});
+  const mny = (v, c) => pyRound(+v || 0).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ' + (c || '');
+  const badge = (st, map) => `<span class="badge c-${esc(st)}">${esc((map || ST)[st] || st)}</span>`;
+  function stages(st) {
+    if (st === 'cancelled') return `<div class="banner c-cancelled">Заказ отменён</div>`;
+    const idx = {new: 0, confirmed: 1, pending: 1, refused: 1, no_chat: 1, in_work: 2, done: 3}[st] ?? 0;
+    const names = [['new', 'Принят'], ['confirmed', 'Подтверждён'], ['in_work', 'Выполняется'], ['done', 'Выполнен']];
+    return '<div class="stages">' + names.map(([k, n], i) => `<div class="c-${k} ${i < idx ? 'done' : i === idx ? 'now done' : ''}" style="${i > idx ? 'color:#6d727c' : ''}"><i></i>${n}</div>`).join('') + '</div>';
+  }
+  function rowsHtml(o) {
+    return o.it.map(r => `<div class="li"><div>${esc(r[0])}${r[2] ? `<small>${esc(r[2])}</small>` : ''}</div><div class="r">${r[1] < 0 ? '−' + mny(-r[1], o.cur) : mny(r[1], o.cur)}</div></div>`).join('') +
+      (o.b !== undefined && o.b !== o.t ? `<div class="li"><div style="color:var(--muted)">Было</div><div class="r was">${mny(o.b, o.cur)}</div></div>` : '') +
+      `<div class="li"><div><b>${o.b !== undefined ? 'Стало' : 'Итого'}</b></div><div class="r big">${mny(o.t, o.cur)}</div></div>`;
+  }
+  function tabs(list, on, fn) {
+    $('tabs').classList.remove('hidden');
+    $('tabs').innerHTML = list.map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === on ? 'on' : ''}">${esc(t)}</button>`).join('');
+    tabFn = fn;
+  }
+  let tabFn = null;
+
+  // ---------- заказчик: «Мой заказ» ----------
+  function renderMy(tab) {
+    $('mode').textContent = tab === 'hist' ? 'История заказов' : tab === 'city' ? 'Город' : 'Ваш заказ';
+    tabs([['order', 'Заказ'], ['hist', 'История'], ['city', 'Город']], tab, renderMy);
+    const o = D.o; let h = '';
+    if (tab === 'order') {
+      if (!o) { $('sub').textContent = ''; h = '<div class="box">Действующего заказа нет.</div><button class="btn" type="button" id="gocalc">Новый заказ</button>'; }
+      else {
+        $('sub').textContent = `${o.n} · ${o.w}`;
+        h = stages(o.st === 'cancelled' ? 'cancelled' : (o.sg || o.st));
+        if (o.st === 'pending') h += `<div class="banner c-pending">Ждём вашего ответа о сумме</div>`;
+        else if (o.st === 'refused') h += `<div class="banner c-refused">Вы не согласились. Менеджер свяжется с вами</div>`;
+        else if (o.st !== 'cancelled') h += `<div class="banner c-${esc(o.st)}">${esc(ST[o.st] || '')}</div>`;
+        h += `<div class="box sel">${rowsHtml(o)}</div>`;
+        if (o.st === 'pending') h += `<button class="btn" type="button" data-ag="1">Согласен с суммой</button><button class="btn ghost" type="button" data-ag="0">Не согласен</button>`;
+        h += '<p class="note" style="border:1px dashed var(--line);border-radius:12px;padding:8px">Оплата появится здесь позже.</p>';
+        if (D.more) h += '<div class="box"><div style="color:var(--muted);font-size:13px">Другие действующие заказы</div>' + D.more.map(r => `<div class="li"><div>${esc(r[0])}<small>${esc(r[1])}</small></div><div class="r">${badge(r[2])}</div></div>`).join('') + '</div>';
+      }
+    } else if (tab === 'hist') {
+      $('sub').textContent = '';
+      h = '<div class="box">' + ((D.h || []).map(r => `<div class="li"><div>${esc(r[0])}<small>${esc(r[1])}</small></div><div class="r">${badge(r[2])}<br>${mny(r[3], r[4])}</div></div>`).join('') || 'Пока пусто.') + '</div>';
+    } else {
+      $('sub').textContent = 'Цены и приём заказов зависят от города.';
+      h = '<div class="chips">' + Object.entries(CITY).map(([k, n]) => `<button type="button" data-city="${k}" class="${k === region ? 'on' : ''}">${n}</button>`).join('') + '</div>';
+    }
+    $('my').innerHTML = h; show('my');
+  }
+
+  // ---------- менеджер и собственник ----------
+  function renderMgr(tab) {
+    FIX = null;
+    $('mode').textContent = 'Заказы'; $('sub').textContent = 'данные на момент последнего сообщения бота';
+    tabs([['act', `Действующие · ${D.N ?? (D.L || []).length}`], ['arc', 'Архив']], tab, renderMgr);
+    const L = tab === 'arc' ? (D.A || []) : (D.L || []), N = tab === 'arc' ? (D.NA ?? L.length) : (D.N ?? L.length);
+    $('mgr').innerHTML = '<div class="box">' + (L.map(r => `<button class="row" type="button" data-open="${esc(r[0])}"><span><b>${esc(r[0])}</b><small>${esc(r[1])}</small></span>` +
+      `<span style="text-align:right">${badge(r[2], STM)}<small>${mny(r[3], r[4])}</small></span></button>`).join('') || 'Пусто.') + '</div>' +
+      (L.length < N ? `<p class="note">Показано ${L.length} из ${N}. Сначала — где нужно действие.${tab === 'arc' ? ' Любой заказ бот покажет по номеру: /order в группе.' : ''}</p>` : '');
+    show('mgr');
+  }
+  function renderMgrOrder() {
+    const o = D.O; FIX = null;
+    $('tabs').classList.add('hidden');
+    $('mode').textContent = o.n; $('sub').textContent = `${o.w} · ${CITY[o.r] || ''}`;
+    let h = stages(o.st === 'cancelled' ? 'cancelled' : (o.sg || o.st)) + (o.st === 'cancelled' ? '' : `<div class="banner c-${esc(o.st)}">${esc(STM[o.st] || '')}</div>`) + `<div class="box sel">${rowsHtml(o)}</div>`;
+    const wait = ['pending', 'refused', 'no_chat'].includes(o.st);
+    if (['done', 'cancelled'].includes(o.st)) {  // закрытый заказ: только просмотр
+      h += `<div class="box" style="font-size:14px;color:var(--muted)">Заказ закрыт. Фото: ДО ${o.ph[0]} · ПОСЛЕ ${o.ph[1]}.${o.lg ? '<br>Последнее действие: ' + esc(o.lg) : ''}</div>`;
+      h += '<button class="btn ghost sm" type="button" id="tolist">← Все заказы</button>';
+      $('mgro').innerHTML = h; return show('mgro');
+    }
+    if (o.st === 'new') h += '<button class="btn" type="button" data-do="confirm">Подтвердить</button>';
+    else if (wait) h += '<button class="btn" type="button" data-do="phone">Согласовано по телефону</button>';
+    else if (o.dn) h += '<button class="btn" type="button" data-do="done">Выполнен</button>';
+    h += '<div class="grid2"><button class="btn ghost sm" type="button" id="fix">Исправить</button><button class="btn ghost sm" type="button" data-do="cancel">Отменить заказ</button></div>';
+    if (!['new'].includes(o.st) && !wait && !o.dn) h += '<button class="btn dis sm" type="button" disabled>Выполнен — нужны фото ДО и ПОСЛЕ</button>';
+    h += `<div class="box" style="font-size:14px;color:var(--muted)">Фото: ДО ${o.ph[0]} · ПОСЛЕ ${o.ph[1]}. Фото смотрят и добавляют в чате, кнопками карточки.${o.lg ? '<br>Последнее действие: ' + esc(o.lg) : ''}</div>`;
+    h += '<button class="btn ghost sm" type="button" id="tolist">← Все заказы</button>';
+    $('mgro').innerHTML = h; show('mgro');
+  }
+  function startFix() {
+    const o = D.O;
+    FIX = o; region = o.r; R = P.regions[region]; items = JSON.parse(JSON.stringify(o.fi || [])); late = !!o.fl;
+    $('tabs').classList.add('hidden');
+    $('mode').textContent = 'Исправление заказа'; $('sub').textContent = `${o.n} · сейчас ${mny(o.t, o.cur)}`;
+    $('fixbar').innerHTML = 'Измените состав: уберите или добавьте предметы, при необходимости — скидку с причиной. Заказчик получит новую сумму на согласие.' +
+      '<button class="btn ghost sm" type="button" id="fixoff">Отменить исправление</button>';
+    document.querySelectorAll('.cust').forEach(x => x.classList.add('hidden')); $('carttitle').textContent = 'Новый состав';
+    $('discbox').classList.remove('hidden'); $('disc').value = o.ds || ''; $('reason').value = '';
+    $('reason').placeholder = o.ds ? 'причина скидки (укажите снова)' : 'постоянный клиент';
+    $('send').textContent = 'Сохранить и отправить клиенту'; $('sendcalc').classList.add('hidden');
+    renderServices(); show('pick'); window.scrollTo(0, 0);
+    if (!items.length) toast('Старый заказ без сохранённого состава: соберите состав заново.');
+  }
+
+  // ---------- оформление заказа ----------
+  function renderForm() {
+    $('mode').textContent = 'Оформление заказа'; $('sub').textContent = CITY[region];
+    const now = new Date(), list = [];
+    const L = R.extras.late && !R.extras.late.soon, hrs = [...Array(12).keys()].map(i => i + 9).concat(L ? [21, 22] : []);
+    const lastH = hrs[hrs.length - 1], start = now.getHours() + 2 <= lastH ? 0 : 1;
+    const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+    for (let i = 0; i < 8; i++) { const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() + start + i); list.push(x); }
+    const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    $('days').innerHTML = list.map(x => `<button type="button" data-day="${iso(x)}" class="${iso(x) === day ? 'on' : ''}">${WD[x.getDay()]}<br>${String(x.getDate()).padStart(2, '0')}.${String(x.getMonth() + 1).padStart(2, '0')}</button>`).join('');
+    const today = iso(now);
+    $('hours').innerHTML = hrs.map(hh => { const past = day === today && hh < now.getHours() + 1;
+      return `<button type="button" data-hour="${hh}" class="${hh === hour ? 'on' : ''}" ${past ? 'disabled style="opacity:.35"' : ''}>${String(hh).padStart(2, '0')}:00${hh >= 21 ? ' 🌙' : ''}</button>`; }).join('');
+    late = L && hour !== null && hour >= 21;
+    $('ftotal').textContent = money(orderCalc().total);
+    show('form');
+  }
+  function sendOrder() {
+    const ad = $('addr').value.trim();
+    if (ad.length < 5) return toast('Напишите адрес подробнее: улица, дом, квартира.');
+    if (!day) return toast('Выберите день.');
+    if (hour === null) return toast('Выберите время начала.');
+    post({a: 'order', v: P._version, r: region, i: items, l: late, t: orderCalc().total, ad, dy: day, hr: hour});
+  }
+  function sendFix() {
+    const ds = parseInt(($('disc').value || '0').replace(/\D/g, '')) || 0, rs = $('reason').value.trim();
+    if (!items.length) return toast('В заказе нет предметов.');
+    if (ds && !rs) return toast('Укажите причину скидки.');
+    ask(`Сохранить исправление заказа ${FIX.n} и отправить клиенту новую сумму?`, () => post({a: 'g', n: FIX.n, v: FIX.v, do: 'fix', i: items, l: late, ds, rs}));
+  }
 
   function send() {
     if (!items.length) return;
@@ -193,7 +344,25 @@
     }
     if (b.id === 'cancel') { cur = null; return show('pick'); }
     if (b.id === 'more') return window.scrollTo(0, 0);
-    if (b.id === 'send') return send();
+    if (b.id === 'send') { if (!items.length) return; if (FIX) return sendFix(); renderForm(); return window.scrollTo(0, 0); }
+    if (b.id === 'sendcalc') return send();
+    if (b.id === 'fsend') return sendOrder();
+    if (b.id === 'fback') { $('mode').textContent = 'Расчёт стоимости'; return show('pick'); }
+    if (d.day) { day = d.day; return renderForm(); }
+    if (d.hour) { hour = parseInt(d.hour); return renderForm(); }
+    if (d.tab && tabFn) return tabFn(d.tab);
+    if (d.ag !== undefined) { const y = d.ag === '1';
+      return ask(y ? `Согласиться с суммой ${mny(D.o.t, D.o.cur)}?` : 'Не согласны с новой суммой? Менеджер свяжется с вами.', () => post({a: 'ag', c: D.o.c, y: y ? 1 : 0, v: D.o.v})); }
+    if (d.city) return post({a: 'city', r: d.city});
+    if (b.id === 'gocalc') { $('tabs').classList.add('hidden'); $('mode').textContent = 'Расчёт стоимости'; $('sub').textContent = ''; return show('pick'); }
+    if (d.open) { if (D.O && D.O.n === d.open) return renderMgrOrder();
+      return ask(`Открыть заказ ${d.open}? Окно закроется, бот пришлёт кнопку этого заказа.`, () => post({a: 'g', n: d.open, do: 'open'})); }
+    if (b.id === 'tolist') return renderMgr('act');
+    if (b.id === 'fix') return startFix();
+    if (b.id === 'fixoff') { document.querySelectorAll('.cust').forEach(x => x.classList.remove('hidden')); $('carttitle').textContent = 'Ваш расчёт'; $('discbox').classList.add('hidden'); $('send').textContent = 'Оформить заказ'; $('sendcalc').classList.remove('hidden'); region = D.O.r; return renderMgrOrder(); }
+    if (d.do) { const o = D.O, T = {confirm: `Подтвердить заказ ${o.n}?`, phone: `Клиент сам согласился по телефону с суммой ${mny(o.t, o.cur)}? В карточке запишется, кто отметил.`,
+      done: `Закрыть заказ ${o.n} как выполненный? Это нельзя отменить.`, cancel: `Отменить заказ ${o.n}? Это нельзя отменить.`};
+      return ask(T[d.do], () => post({a: 'g', n: o.n, v: o.v, do: d.do})); }
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'len') cur.p.length = e.target.value;
@@ -215,7 +384,9 @@
       return;
     }
     P = j; R = P.regions[region];
-    $('city').textContent = 'Город: ' + CITY[region];
+    $('city').textContent = CITY[region];
     renderServices();
+    if (MODE === 'my') return renderMy('order');
+    if (MODE === 'g') { $('city').textContent = 'менеджер'; return D.O ? renderMgrOrder() : renderMgr('act'); }
   }).catch(() => toast('Не удалось загрузить цены. Проверьте интернет и откройте экран ещё раз.'));
 }

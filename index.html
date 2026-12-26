@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jasmin Clean</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -65,13 +65,14 @@
  <div class="chips" id="days"></div>
  <h2>Время начала</h2>
  <div class="chips" id="hours"></div>
- <div class="cart" style="margin-top:16px"><div class="total"><span>Итого</span><b id="ftotal"></b></div></div>
+ <p class="note" id="latenote"></p>
+ <div class="cart" style="margin-top:16px"><div class="li hidden" id="flate"></div><div class="total"><span>Итого</span><b id="ftotal"></b></div></div>
  <button class="btn" id="fsend" type="button">Отправить заказ</button>
  <button class="btn ghost" id="fback" type="button">Назад к расчёту</button>
  <p class="note">Адрес уходит только боту через Telegram: на сайте панели он не сохраняется. Телефон бот попросит кнопкой в чате, если его ещё нет.</p>
 </section>
 
 <p class="note hidden" id="err"></p>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

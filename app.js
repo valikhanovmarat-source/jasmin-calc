@@ -18,7 +18,7 @@
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const pyRound = x => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
-  const SCREEN = 8;  // версия формата prices.json, с которой умеет считать этот экран
+  const SCREEN = 9;  // версия формата prices.json, с которой умеет считать этот экран
   // «не число» не показываем никогда: нет цены — значит «по запросу»
   const mnb = v => `<span class="nb">${money(v)}</span>`;  // сумма и единица в HTML не разрываются
   const nbs = t => esc(t).replace(/ (м²|₾|₸|шт\.)/g, '\u00a0$1').replace(/× /g, '×\u00a0').replace(/(\d) (\d)/g, '$1\u00a0$2');
@@ -34,8 +34,12 @@
       base = pr.price * area; part(`чистка ${fmtA(area)} м² × ${money(pr.price)}`, base); label = `${p.unk && p.kind === 'carpet' ? 'Ковёр (тип не указан)' : pr.name}, ${area.toFixed(1).replace(/\.0$/, '').replace('.', ',')} м²`;
     } else if (p.kind === 'other') {
       label += ' (нестандартный)' + (p.md ? ': ' + String(p.md).slice(0, 60) : '');
-      const mp = num(p.mp);
-      if (mp === null) { req.push('нестандартный размер/тип — цену уточнит менеджер'); ns = true; } else { base = mp; part('чистка, цена менеджера', mp); }
+      const mp = num(p.mp), mk = nsKind(it);
+      if (mk && R.items[mk]) {  // диван по числу мест: минимум из прейскуранта, менеджер может поднять, не ниже (как pricing.py)
+        const mn = R.items[mk].price; base = mp !== null ? Math.max(mp, mn) : mn; label += ', ' + seatsText(p);
+        part(base > mn ? 'чистка, цена менеджера' : `чистка, ${seatsText(p)} (минимум)`, base);
+        if (p.sleep && R.items.sleep_place) { base += R.items.sleep_place.price; part('спальное место', R.items.sleep_place.price); label += ' + спальное место'; }
+      } else if (mp === null) { req.push('нестандартный размер/тип — цену уточнит менеджер'); ns = true; } else { base = mp; part('чистка, цена менеджера', mp); }
     } else {
       const pr = R.items[p.kind], q = svc === 'chair' ? (parseInt(p.qty) || 1) : 1;
       base = pr.price * q; part(q > 1 ? `чистка ${money(pr.price)} × ${q}` : 'чистка', base); label = (svc === 'sofa' ? sofaName(pr.name) : pr.name) + (q > 1 ? ` × ${q}` : '');
@@ -49,7 +53,7 @@
     const pctBase = total, txt = [];
     for (const [k] of ex) {  // проценты — от цены своего объекта, сумма видна отдельно
       const x = R.extras[k];
-      if (x.percent && !x.on_request && !x.per_order && ns) { req.push(x.name); txt.push(x.name + ' (по запросу)'); continue; }
+      if (x.percent && !x.on_request && !x.per_order && !base) { req.push(x.name); txt.push(x.name + ' (по запросу)'); continue; }
       if (x.percent && !x.on_request && !x.per_order) { const a = pctBase * x.percent / 100; total += a; txt.push(`${x.name} +${x.percent}% — ${money(a)}`); part(`${x.name.toLowerCase()} +${x.percent}%`, a); }
     }
     const coef = sizeCoef(it), qty = svc === 'chair' && p.kind !== 'other' ? (parseInt(p.qty) || 1) : 1;
@@ -83,10 +87,22 @@
       for (const [lim, c] of (C.carpet_area || [[null, 1]])) if (lim === null || area <= lim) return c;
       return 1;
     }
-    if (p.kind === 'other' || p.kind === 'euro') return null;
-    return C[p.kind] !== undefined ? C[p.kind] : 1;
+    const k = p.kind === 'other' ? nsKind(it) : p.kind;
+    if (!k || k === 'other' || k === 'euro') return null;
+    return C[k] !== undefined ? C[k] : 1;
   }
 
+  // нестандартный диван: позиция прейскуранта по числу мест и углу (prices.json nonstd_sofa), как nonstd_kind в pricing.py
+  function nsKind(it) {
+    const n = parseInt(it.p.seats), T = (P.nonstd_sofa || {})[it.p.corner ? 'corner' : 'plain'] || [];
+    if (it.service !== 'sofa' || !(n >= 1 && n <= 50)) return null;
+    for (const [lim, k] of T) if (lim === null || n <= lim) return k;
+    return null;
+  }
+  function seatsText(p) {
+    const n = parseInt(p.seats), first = p.corner ? 3 : 2;
+    return (p.corner ? 'угловой, ' : '') + (n <= first ? `до ${first} мест` : n >= 6 ? '6 мест и больше' : `${n} ${n < 5 ? 'места' : 'мест'}`);
+  }
   function orderCalc() {
     const rows = items.map(itemCalc);
     let sub = rows.reduce((s, r) => s + r.total, 0);
@@ -135,15 +151,20 @@
     const svc = cur.service;
     let k = Object.entries(R.items).filter(([, v]) => v.group === svc)
       .map(([key, v]) => opt(svc === 'sofa' ? sofaName(v.name) : v.name, money(v.price) + (v.unit ? ' / ' + v.unit : ''), cur.p.kind === key && !(key === 'carpet' && cur.p.unk), `data-k="${key}"`)).join('');
-    if (svc === 'sofa') k += opt('Другой, нестандартный', FIX ? 'цену укажете ниже' : 'цену назовёт менеджер', cur.p.kind === 'other', 'data-k="other"');
+    if (svc === 'sofa') k += opt('Другой, нестандартный', 'цена по числу мест', cur.p.kind === 'other', 'data-k="other"');
     if (svc === 'carpet' && R.items.carpet) k += opt('Не знаю — как синтетический', money(R.items.carpet.price) + ' / м²', cur.p.kind === 'carpet' && !!cur.p.unk, 'data-k="unk"');
     $('kinds').innerHTML = k;
     let pr = '';
-    if (svc === 'sofa' && cur.p.kind !== 'other' && R.items.sleep_place)
+    if (svc === 'sofa' && R.items.sleep_place)
       pr = `<button class="opt${cur.p.sleep ? ' on' : ''}" type="button" data-sleep><span>Выдвижное спальное место <small style="color:var(--muted)">+${mnb(R.items.sleep_place.price)}</small></span><span class="chk">${cur.p.sleep ? '✓' : ''}</span></button>`;
-    if (svc === 'sofa' && cur.p.kind === 'other' && FIX)  // нестандартный предмет: описание и цена от менеджера
-      pr = `<label class="fld">Описание или размеры<input id="md" maxlength="60" value="${esc(cur.p.md || '')}" placeholder="модульный, 3 секции, 280×160"></label>` +
-           `<label class="fld">Цена чистки, без надбавки за загрязнение<input id="mp" inputmode="decimal" maxlength="8" value="${esc(cur.p.mp ?? '')}" placeholder="${R.currency}"></label>`;
+    if (svc === 'sofa' && cur.p.kind === 'other') {  // нестандартный диван: угол и число мест дают минимум; менеджер может поднять цену
+      const first = cur.p.corner ? 3 : 2, n = parseInt(cur.p.seats), mk = nsKind(cur);
+      const ch = (cur.p.corner ? [3, 4, 5, 6] : [2, 3, 4, 5, 6]).map(v => `<button type="button" data-seats="${v}" class="${n === v ? 'on' : ''}">${v === first ? 'до ' + v : v === 6 ? '6+' : v}</button>`).join('');
+      pr = `<p class="note" style="margin:4px 0">Есть угол? Угол считается местом.</p><div class="chips" style="margin-bottom:8px"><button type="button" data-corner="0" class="${cur.p.corner ? '' : 'on'}">Без угла</button><button type="button" data-corner="1" class="${cur.p.corner ? 'on' : ''}">С углом</button></div>` +
+           `<p class="note" style="margin:4px 0">Сколько мест?${mk ? ' Цена от ' + mnb(R.items[mk].price) : ''}</p><div class="chips${n ? '' : ' need'}" id="seats" style="margin-bottom:8px">${ch}</div>` + pr +
+           (FIX ? `<label class="fld">Описание или размеры<input id="md" maxlength="60" value="${esc(cur.p.md || '')}" placeholder="модульный, 3 секции, 280×160"></label>` +
+                  `<label class="fld">Цена чистки, если диван сложнее${mk ? ' (не ниже ' + money(R.items[mk].price) + ')' : ''}<input id="mp" inputmode="decimal" maxlength="8" value="${esc(cur.p.mp ?? '')}" placeholder="${mk ? 'по умолчанию ' + money(R.items[mk].price) : R.currency}"></label>` : '');
+    }
     if (svc === 'mattress')
       pr = `<div class="chips" style="margin-bottom:8px"><button type="button" data-sides="1" class="${cur.p.sides === '1' ? 'on' : ''}">Одна сторона</button>` +
            `<button type="button" data-sides="2" class="${cur.p.sides === '2' ? 'on' : ''}">Две стороны ×${P.mattress_two_sides || 1.4}</button></div>`;
@@ -168,7 +189,7 @@
       if (x.on_request || x.percent || x.sized) {
         let note = x.on_request ? 'по запросу' : x.percent ? '+' + x.percent + '%' : '';
         if (x.sized) { const c = sizeCoef(cur), q = svc === 'chair' ? (parseInt(cur.p.qty) || 1) : 1; note = noSize ? 'от ' + mnb(x.price * Math.min(...((P.size_coef || {}).carpet_area || [[null, 1]]).map(z => z[1]))) + ' · укажите размер' : c === null ? (FIX ? 'укажите цену' : 'по запросу') : mnb(x.price * c * q) + ' за этот предмет'; }
-        if (x.percent && !x.on_request) { const it0 = JSON.parse(JSON.stringify(cur)); it0.ex = {[key]: true}; const z = itemCalc(it0).parts.find(q => q[0].startsWith(x.name.toLowerCase())); note = '+' + x.percent + '% · ' + (noSize ? 'укажите размер' : cur.p.kind === 'other' && num(cur.p.mp) === null ? (FIX ? 'от вашей цены' : 'от цены менеджера') : z ? mnb(z[1]) : ''); }
+        if (x.percent && !x.on_request) { const it0 = JSON.parse(JSON.stringify(cur)); it0.ex = {[key]: true}; const z = itemCalc(it0).parts.find(q => q[0].startsWith(x.name.toLowerCase())); note = '+' + x.percent + '% · ' + (noSize ? 'укажите размер' : cur.p.kind === 'other' && !nsKind(cur) && num(cur.p.mp) === null ? (FIX ? 'от вашей цены' : 'от цены менеджера') : z ? mnb(z[1]) : ''); }
         const xin = x.sized && v && FIX && sizeCoef(cur) === null ? `<input class="xp" data-xp="${key}" inputmode="decimal" maxlength="8" value="${esc((cur.p.xp || {})[key] ?? '')}" placeholder="${R.currency}">` : '';
         return `<button class="opt${v ? ' on' : ''}" type="button" data-x="${key}"><span>${esc(x.name)} <small style="color:var(--muted)">${note}</small></span><span class="chk">${v ? '✓' : ''}</span></button>${xin}`;
       }
@@ -215,12 +236,13 @@
     $('minw').textContent = res.topup ? `Минимальная стоимость выезда — ${money(res.min)}.` : '';
     const req = [...new Set(res.rows.flatMap(r => r.req))];  // одна услуга у нескольких предметов — один раз
     const reqN = [...new Set(res.rows.flatMap(r => r.ns ? [r.label].concat(r.req.slice(1)) : r.req))];
-    $('req').textContent = reqN.length ? `Сумма предварительная. Без цены пока: ${reqN.join(', ')}. Её назовёт менеджер.` : '';
+    $('req').textContent = reqN.length ? `Сумма предварительная. Без цены пока: ${reqN.join(', ')}. ${FIX ? 'Укажите цену.' : 'Её назовёт менеджер.'}` : '';
     $('cartbox').classList.remove('hidden');
   }
 
+  let ADDING = false;  // в исправлении плитки услуг показываются только после «Добавить ещё предмет»
   function show(id) {
-    for (const s of ['pick', 'editor', 'form', 'my', 'mgr', 'mgro']) $(s).classList.toggle('hidden', s !== id);
+    for (const s of ['pick', 'editor', 'form', 'my', 'mgr', 'mgro']) $(s).classList.toggle('hidden', s !== id || (id === 'pick' && FIX && !ADDING));
     $('fixbar').classList.toggle('hidden', !FIX || !['pick', 'editor'].includes(id));
     if (['form', 'my', 'mgr', 'mgro'].includes(id)) { $('cartbox').classList.add('hidden'); return; }
     if (id === 'editor') $('cartbox').classList.add('hidden'); else renderCart();
@@ -284,7 +306,8 @@
         h += `<div class="box sel">${rowsHtml(o)}</div>`;
         if (o.np && o.np.length) h += '<p class="note">Сумма предварительная: цену нестандартного предмета или услуги назовёт менеджер.</p>';
         if (o.st === 'pending') h += `<button class="btn" type="button" data-ag="1">Согласен с суммой</button><button class="btn ghost" type="button" data-ag="0">Не согласен</button>`;
-        h += '<p class="note" style="border:1px dashed var(--line);border-radius:12px;padding:8px">Оплата появится здесь позже.</p>';
+        if (['new', 'confirmed'].includes(o.sg || o.st) && !['done', 'cancelled'].includes(o.st)) h += '<div class="grid2"><button class="btn ghost sm" type="button" data-rq="move">Перенести</button><button class="btn ghost sm" type="button" data-rq="cancel">Отменить</button></div><p class="note">Просьба уйдёт менеджеру, решение за ним.</p>';
+        h += '<p class="note" style="border:1px dashed var(--line);border-radius:12px;padding:8px">Оплата — после работы, наличными мастеру. Платите только согласованную сумму.</p>';
         if (D.more) h += '<div class="box"><div style="color:var(--muted);font-size:13px">Другие действующие заказы</div>' + D.more.map(r => `<div class="li"><div>${esc(r[0])}<small>${esc(r[1])}</small></div><div class="r">${badge(r[2])}</div></div>`).join('') + '</div>';
       }
     } else if (tab === 'hist') {
@@ -300,30 +323,34 @@
   // ---------- менеджер и собственник ----------
   function renderMgr(tab) {
     FIX = null;
-    $('mode').textContent = 'Заказы'; $('sub').textContent = 'данные на момент последнего сообщения бота';
+    $('mode').textContent = 'Заказы клиентов и архив'; $('sub').textContent = D.TS ? `список на ${D.TS}` : '';
     tabs([['act', `Действующие · ${D.N ?? (D.L || []).length}`], ['arc', 'Архив']], tab, renderMgr);
     const L = tab === 'arc' ? (D.A || []) : (D.L || []), N = tab === 'arc' ? (D.NA ?? L.length) : (D.N ?? L.length);
     $('mgr').innerHTML = '<div class="box">' + (L.map(r => `<button class="row" type="button" data-open="${esc(r[0])}"><span><b>${esc(r[0])}</b><small>${esc(r[1])}</small></span>` +
       `<span style="text-align:right">${badge(r[2], STM)}<small>${mny(r[3], r[4])}</small></span></button>`).join('') || 'Пусто.') + '</div>' +
-      (L.length < N ? `<p class="note">Показано ${L.length} из ${N}. Сначала — где нужно действие.${tab === 'arc' ? ' Любой заказ бот покажет по номеру: /order в группе.' : ''}</p>` : '');
+      (L.length < N ? `<p class="note">Показано ${L.length} из ${N}.${tab === 'arc' ? ' Любой заказ бот покажет по номеру: /order в группе.' : ' Сначала — где нужно действие.'}</p>` : '') +
+      '<p class="note">Новые заказы появятся после обновления.</p><button class="btn ghost sm" type="button" id="relist">Обновить список</button>';
     show('mgr');
   }
   function renderMgrOrder() {
     const o = D.O; FIX = null;
-    $('tabs').classList.add('hidden');
+    tabs([['act', `Действующие · ${D.N ?? (D.L || []).length}`], ['arc', 'Архив']], null, renderMgr);
     $('mode').textContent = o.n; $('sub').textContent = `${o.w} · ${CITY[o.r] || ''}`;
     let h = stages(o.st === 'cancelled' ? 'cancelled' : (o.sg || o.st)) + (o.st === 'cancelled' ? '' : `<div class="banner c-${esc(o.st)}">${esc(STM[o.st] || '')}</div>`) + `<div class="box sel">${rowsHtml(o)}</div>`;
     const wait = ['pending', 'refused', 'no_chat'].includes(o.st);
     if (['done', 'cancelled'].includes(o.st)) {  // закрытый заказ: только просмотр и примечание
       h += `<div class="box" style="font-size:14px;color:var(--muted)">Заказ закрыт. Фото: ДО ${o.ph[0]} · ПОСЛЕ ${o.ph[1]}.${o.lg ? '<br>Последнее действие: ' + esc(o.lg) : ''}</div>`;
       if (o.rv) h += reviewHtml(o);
-      h += '<button class="btn ghost sm" type="button" id="noteopen">Добавить примечание</button>';
+      h += '<button class="btn ghost sm" type="button" id="noteopen">Добавить примечание</button><button class="btn ghost sm" type="button" data-do="hist">История изменений</button>';
+      h += '<p class="note">Полная карточка: отправьте в группе /order ' + esc(o.n) + '</p>';
       h += '<button class="btn ghost sm" type="button" id="tolist">← Все заказы</button>';
       $('mgro').innerHTML = h; return show('mgro');
     }
     const after = o.ph[1] > 0 && !o.ro;  // после фото ПОСЛЕ — приёмка, исправлять нельзя (кроме «Вернуть в работу»)
     if (o.np && o.np.length) h = h.replace('<div class="box sel">', `<div class="banner c-refused">Нужна цена: ${esc(o.np.join(', '))}</div><div class="box sel">`);
-    if (o.wm && !wait) h += '<div class="banner c-refused">Работник отметил: не совпадает с заказом. Исправьте состав или ответьте, что он верный.</div><button class="btn ghost sm" type="button" data-do="wmok">Состав верный — сообщить работнику</button>';
+    const wmi = (o.wi || []).map(x => `<br>• ${esc(x)}`).join('') + (o.wt ? `<br>✍ ${esc(o.wt)}` : '') + (o.wc ? '<br>Отметки работника: в сообщении группы.' : '');
+    if (o.wm && !wait) h += `<div class="banner c-refused">Работник отметил: не совпадает с заказом (в заказе → на месте):${wmi}<br>${o.wf ? '«Исправить» — состав уже собран по отметкам, проверьте и отправьте.' : 'Исправьте состав или ответьте, что он верный.'}</div><button class="btn ghost sm" type="button" data-do="wmok">Состав верный — сообщить работнику</button>`;
+    else if (wmi && wait) h += `<div class="banner c-pending">Отметки работника:${wmi}</div>`;
     if (o.st === 'new' && o.np && o.np.length) h += '<button class="btn" type="button" id="fix">Указать цену</button><button class="btn dis sm" type="button" disabled>Подтвердить — сначала цена</button>';
     else if (o.st === 'new') h += '<button class="btn" type="button" data-do="confirm">Подтвердить</button>';
     else if (wait) h += '<button class="btn" type="button" data-do="phone">Согласовано по телефону</button>';
@@ -331,8 +358,9 @@
     if (after) h += '<div class="grid2"><button class="btn ghost sm" type="button" data-do="reopen">Вернуть в работу</button><button class="btn ghost sm" type="button" data-do="cancel">Отменить заказ</button></div>';
     else h += `<div class="grid2">${o.st === 'new' && o.np && o.np.length ? '' : '<button class="btn ghost sm" type="button" id="fix">Исправить</button>'}<button class="btn ghost sm" type="button" data-do="cancel">Отменить заказ</button></div>`;
     if (!['new'].includes(o.st) && !wait && !o.dn) h += '<button class="btn dis sm" type="button" disabled>Принять работу — нужны фото ДО и ПОСЛЕ</button>';
-    h += `<div class="box" style="font-size:14px;color:var(--muted)">Фото: ДО ${o.ph[0]} · ПОСЛЕ ${o.ph[1]}. Фото смотрят и добавляют в чате, кнопками карточки.${o.lg ? '<br>Последнее действие: ' + esc(o.lg) : ''}</div>`;
-    h += '<button class="btn ghost sm" type="button" id="tolist">← Все заказы</button>';
+    if (!after) h += '<button class="btn ghost sm" type="button" id="whenopen">Изменить время или адрес</button>';
+    h += `<div class="box" style="font-size:14px;color:var(--muted)">Фото: ДО ${o.ph[0]} · ПОСЛЕ ${o.ph[1]}. Фото смотрят и добавляют в чате, кнопками карточки.<br>Телефон и адрес — в карточке заказа в группе.${o.lg ? '<br>Последнее действие: ' + esc(o.lg) : ''}</div>`;
+    h += '<div class="grid2"><button class="btn ghost sm" type="button" data-do="hist">История изменений</button><button class="btn ghost sm" type="button" id="tolist">← Все заказы</button></div>';
     $('mgro').innerHTML = h; show('mgro');
   }
   const hm = m => m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
@@ -352,25 +380,42 @@
     let h = '';
     if (!noteOnly) {
       if (o.pt) h += `<div class="box" style="font-size:13px;color:var(--muted)">По времени отправки фото в чат: от первого ДО до последнего ПОСЛЕ — ${hm(o.pt)}</div>`;
-      h += '<h2>Оценка работы мастера</h2><div class="chips">' + [1, 2, 3, 4, 5].map(n => `<button type="button" data-rt="${n}" class="${ACC.rt === n ? 'on' : ''}">${n}</button>`).join('') + '</div>';
-      h += '<h2>Превышение времени, часов</h2><div class="chips">' + OT.map(([m]) => `<button type="button" data-ot="${m}" class="${ACC.ot === m ? 'on' : ''}" style="padding:0 4px;min-width:0">${OTS[m]}</button>`).join('') + '</div>';
+      h += '<p class="note">Проверьте фото ПОСЛЕ и примите работу. Оценку мастеру поставит заказчик, время по фото бот посчитал сам.</p>';
     }
     h += `<h2>${noteOnly ? 'Примечание' : 'Замечания и примечание'}</h2><textarea id="note" maxlength="300" rows="4" placeholder="например: пятно на подлокотнике вывели не полностью, заказчик предупреждён">${esc(ACC.nt)}</textarea>`;
     h += `<p class="note">Без имени и телефона заказчика. Видят только менеджер и собственник.</p><button class="btn" type="button" id="accsend">${noteOnly ? 'Сохранить примечание' : 'Принять работу и закрыть заказ'}</button><button class="btn ghost" type="button" id="accback">Назад</button>`;
     ACC.noteOnly = !!noteOnly; $('mgro').innerHTML = h; show('mgro'); window.scrollTo(0, 0);
   }
+  let WH = null;
+  function renderWhen() {  // менеджер меняет день, время и адрес (Р1); доплата после 21:00 — через «Исправить»
+    const o = D.O; WH = WH && WH.n === o.n ? WH : {n: o.n, day: null, hour: null, ad: null};
+    if (WH.ad === null) WH.ad = '';
+    const now = new Date(), WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const days = [...Array(14).keys()].map(i => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+    const hrs = [...Array(14).keys()].map(i => i + 9);
+    $('mode').textContent = 'Время и адрес'; $('sub').textContent = `${o.n} · сейчас ${o.w}`;
+    $('mgro').innerHTML = '<h2>День</h2><div class="chips grid4">' + days.map(x => `<button type="button" data-wday="${iso(x)}" class="${iso(x) === WH.day ? 'on' : ''}">${WD[x.getDay()]}<br>${String(x.getDate()).padStart(2, '0')}.${String(x.getMonth() + 1).padStart(2, '0')}</button>`).join('') + '</div>' +
+      '<h2>Время начала</h2><div class="chips grid4">' + hrs.map(hh => `<button type="button" data-whour="${hh}" class="${hh === WH.hour ? 'on' : ''}">${String(hh).padStart(2, '0')}:00${hh >= 21 ? ' 🌙' : ''}</button>`).join('') + '</div>' +
+      `<h2>Адрес</h2><input id="waddr" maxlength="300" value="${esc(WH.ad)}" placeholder="новый адрес; пусто — прежний">` +
+      '<p class="note">Пустое поле — адрес прежний. Доплату после 21:00 время не меняет: если нужна, добавьте её в «Исправить».</p>' +
+      '<button class="btn" type="button" id="whensend">Сохранить и сообщить</button><button class="btn ghost" type="button" id="accback">Назад</button>';
+    show('mgro'); window.scrollTo(0, 0);
+  }
   function startFix() {
     const o = D.O;
-    FIX = o; region = o.r; R = P.regions[region]; items = JSON.parse(JSON.stringify(o.fi || [])); late = !!o.fl;
+    FIX = o; region = o.r; R = P.regions[region]; items = JSON.parse(JSON.stringify(o.wf || o.fi || [])); late = !!o.fl; ADDING = false;
     $('tabs').classList.add('hidden');
     $('mode').textContent = 'Исправление заказа'; $('sub').textContent = `${o.n} · сейчас ${mny(o.t, o.cur)}`;
-    $('fixbar').innerHTML = 'Измените состав: нажмите на предмет, чтобы изменить вид, размер, загрязнение и цену; уберите или добавьте предметы, при необходимости — скидку с причиной. Заказчик получит новую сумму на согласие.' +
+    const wmi = (o.wi || []).map(x => `<br>• ${esc(x)}`).join('') + (o.wt ? `<br>✍ ${esc(o.wt)}` : '') + (o.wc ? '<br>Отметки работника: в сообщении группы.' : '');
+    $('fixbar').innerHTML = (wmi ? `<b>Отметил работник:</b>${wmi}<br>${o.wf ? 'Состав ниже уже собран по этим отметкам. ' : ''}` : '') +
+      'У предмета «Изменить» — вид, размер, загрязнение и цена; × — убрать; «Добавить ещё предмет» — внизу. Номер заказа прежний, заказчик получит новую сумму на согласие.' +
       '<button class="btn ghost sm" type="button" id="fixoff">Отменить исправление</button>';
     document.querySelectorAll('.cust').forEach(x => x.classList.add('hidden')); $('carttitle').textContent = 'Новый состав';
     $('discbox').classList.remove('hidden'); $('disc').value = o.ds || ''; $('reason').value = '';
     $('reason').placeholder = o.ds ? 'причина скидки (укажите снова)' : 'постоянный клиент';
-    $('send').textContent = 'Сохранить и отправить клиенту'; $('sendcalc').classList.add('hidden');
+    $('send').textContent = 'Сохранить и отправить заказчику'; $('sendcalc').classList.add('hidden');
     renderServices(); show('pick'); window.scrollTo(0, 0);
+    if (!items.length) { ADDING = true; show('pick'); }
     if (!items.length) toast('Старый заказ без сохранённого состава: соберите состав заново.');
   }
 
@@ -428,7 +473,9 @@
     const d = b.dataset;
     if (d.s) return openEditor(d.s);
     if (d.k) { if (d.k === 'unk') { cur.p.kind = 'carpet'; cur.p.unk = true; } else { cur.p.kind = d.k; delete cur.p.unk; }
-      if (d.k === 'other') delete cur.p.sleep; else { delete cur.p.md; delete cur.p.mp; delete cur.p.xp; } return renderEditor(); }
+      if (d.k !== 'other') { delete cur.p.md; delete cur.p.mp; delete cur.p.xp; delete cur.p.seats; delete cur.p.corner; } return renderEditor(); }
+    if (d.corner !== undefined) { cur.p.corner = d.corner === '1'; const n = parseInt(cur.p.seats); if (n && n < (cur.p.corner ? 3 : 2)) cur.p.seats = String(cur.p.corner ? 3 : 2); return renderEditor(); }
+    if (d.seats) { cur.p.seats = d.seats; return renderEditor(); }
     if ('cok' in d) { cur.p.ok = !cur.p.ok; return renderEditor(); }
     if (d.edit !== undefined) return editItem(parseInt(d.edit));
     if ('sleep' in d) { cur.p.sleep = !cur.p.sleep; return renderEditor(); }
@@ -442,12 +489,15 @@
     if (b.id === 'add') {
       if (!carpetOk()) return toast('Укажите длину и ширину ковра в метрах, площадь до 500 м².');
       if (cur.service === 'carpet' && !cur.p.ok && !FIX) { const c = document.querySelector('[data-cok]'); if (c) { c.classList.add('need'); c.scrollIntoView({block: 'center'}); } return toast('Отметьте галочку «Мой ковёр не из этого списка» — она выделена на экране.'); }
+      if (cur.service === 'sofa' && cur.p.kind === 'other' && !nsKind(cur)) { const c = $('seats'); if (c) { c.classList.add('need'); c.scrollIntoView({block: 'center'}); } return toast('Укажите, сколько мест у дивана: строка выделена на экране.'); }
+      if (FIX && cur.service === 'sofa' && cur.p.kind === 'other' && num(cur.p.mp) !== null && num(cur.p.mp) < R.items[nsKind(cur)].price) { const c = $('mp'); if (c) { c.classList.add('need'); c.scrollIntoView({block: 'center'}); c.focus(); } return toast(`Цена не может быть ниже минимума ${money(R.items[nsKind(cur)].price)}. Оставьте поле пустым или укажите больше.`); }
+      if (FIX && itemCalc(cur).req.length) { const c = document.querySelector('.xp') || $('mp'); if (c) { c.classList.add('need'); c.scrollIntoView({block: 'center'}); c.focus(); } return toast('Укажите цену: поле выделено на экране. Без цены предмет не добавляется.'); }
       if (cur.service === 'chair') cur.p.qty = String(Math.min(500, Math.max(1, parseInt(cur.p.qty) || 1)));
       if (editIdx !== null) items[editIdx] = cur; else items.push(cur);
-      cur = null; editIdx = null; $('add').textContent = 'Добавить в расчёт'; show('pick'); return window.scrollTo(0, document.body.scrollHeight);
+      cur = null; editIdx = null; ADDING = false; $('add').textContent = 'Добавить в расчёт'; show('pick'); return window.scrollTo(0, document.body.scrollHeight);
     }
-    if (b.id === 'cancel') { cur = null; editIdx = null; return show('pick'); }
-    if (b.id === 'more') return window.scrollTo(0, 0);
+    if (b.id === 'cancel') { cur = null; editIdx = null; ADDING = false; return show('pick'); }
+    if (b.id === 'more') { if (FIX && !ADDING) { ADDING = true; show('pick'); } return $('pick').scrollIntoView({block: 'start'}); }
     if (b.id === 'send') { if (!items.length) return; if (FIX) return sendFix(); renderForm(); return window.scrollTo(0, 0); }
     if (b.id === 'sendcalc') return send();
     if (b.id === 'fsend') return sendOrder();
@@ -469,11 +519,26 @@
     if (b.id === 'accback') { ACC = null; return renderMgrOrder(); }
     if (b.id === 'accsend') { const o = D.O, nt = ($('note').value || '').trim();
       if (ACC.noteOnly) { if (!nt) return toast('Напишите примечание.'); return post({a: 'g', n: o.n, v: o.v, do: 'note', nt}); }
-      if (!ACC.rt) return toast('Поставьте оценку работы мастера.');
-      if (ACC.ot === null) return toast('Отметьте превышение времени: «нет» или сколько.');
-      return ask(`Принять работу и закрыть заказ ${o.n}? Это нельзя отменить.`, () => post({a: 'g', n: o.n, v: o.v, do: 'done', rt: ACC.rt, ot: ACC.ot, nt})); }
+      return ask(`Принять работу и закрыть заказ ${o.n}? Это нельзя отменить.`, () => post({a: 'g', n: o.n, v: o.v, do: 'done', nt})); }
+    if (b.id === 'relist') return post({a: 'g', do: 'list'});
+    if (b.id === 'whenopen') return renderWhen();
+    if (b.id === 'whensend') { const o = D.O, ad = ($('waddr').value || '').trim();
+      if (ad && ad.length < 5) return toast('Напишите адрес подробнее: улица, дом, квартира. Пустое поле — адрес прежний.');
+      if (!WH.day || WH.hour === null) return toast('Выберите день и время.');
+      return ask(`Изменить заказ ${o.n}: ${WH.day.split('-').reverse().slice(0, 2).join('.')} в ${String(WH.hour).padStart(2, '0')}:00? Заказчик и работники получат сообщение.`, () => post({a: 'g', n: o.n, v: o.v, do: 'when', dy: WH.day, hr: WH.hour, ad})); }
+    if (d.wday) { WH.day = d.wday; return renderWhen(); }
+    if (d.whour) { WH.hour = parseInt(d.whour); return renderWhen(); }
     if (b.id === 'fix') return startFix();
     if (b.id === 'fixoff') { document.querySelectorAll('.cust').forEach(x => x.classList.remove('hidden')); $('carttitle').textContent = 'Ваш расчёт'; $('discbox').classList.add('hidden'); $('send').textContent = 'Оформить заказ'; $('sendcalc').classList.remove('hidden'); region = D.O.r; FIX = null; return renderMgrOrder(); }
+    if (d.rq) { const o = D.o; return ask(d.rq === 'move' ? `Попросить менеджера перенести заказ ${o.n}? Он свяжется с вами.` : `Попросить менеджера отменить заказ ${o.n}? Он свяжется с вами.`, () => post({a: 'rq', n: o.n, w: d.rq})); }
+    if (d.do === 'hist') return post({a: 'g', n: D.O.n, do: 'hist'});
+    if (d.do === 'reopen') { const o = D.O; $('mode').textContent = 'Вернуть в работу'; $('sub').textContent = o.n;
+      $('mgro').innerHTML = '<h2>Что доделать</h2><textarea id="why" maxlength="200" rows="3" placeholder="например: пятно на подлокотнике, переделать"></textarea><p class="note">Текст получат работники. Без имени и телефона заказчика.</p>' +
+        '<button class="btn" type="button" id="reosend">Вернуть в работу</button><button class="btn ghost" type="button" id="accback">Назад</button>';
+      show('mgro'); return window.scrollTo(0, 0); }
+    if (b.id === 'reosend') { const o = D.O, why = ($('why').value || '').trim();
+      if (why.length < 3) { $('why').classList.add('need'); return toast('Напишите, что доделать: текст получат работники.'); }
+      return ask(`Вернуть заказ ${o.n} в работу? Работники получат: «${why}».`, () => post({a: 'g', n: o.n, v: o.v, do: 'reopen', why})); }
     if (d.do) { const o = D.O, T = {confirm: `Подтвердить заказ ${o.n}?`, phone: `Клиент сам согласился по телефону с суммой ${mny(o.t, o.cur)}? В карточке запишется, кто отметил.`,
       done: `Закрыть заказ ${o.n} как выполненный? Это нельзя отменить.`, cancel: `Отменить заказ ${o.n}? Это нельзя отменить.`,
       wmok: `Сообщить работникам, что состав заказа ${o.n} верный и можно работать?`,
@@ -490,6 +555,7 @@
     if (cur && ['qty', 'md', 'mp'].includes(e.target.id) || e.target.dataset.xp) updAdd();
     if (e.target.id === 'disc') renderCart();
     if (e.target.id === 'note' && ACC) ACC.nt = e.target.value;
+    if (e.target.id === 'waddr' && WH) WH.ad = e.target.value;
   });
   // количество: после ввода — в пределах 1–500, цены доп. услуг пересчитываются
   document.addEventListener('change', e => {
@@ -497,7 +563,7 @@
     if (e.target.id === 'qty') { if (!parseInt(e.target.value)) { cur.p.qty = '1'; e.target.value = '1'; renderExtras(); } }
   });
 
-  if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#0C0B0A'); tg.setBackgroundColor('#0C0B0A'); } catch (e) { /* старые версии Telegram */ } }
+  if (tg) { tg.ready(); tg.expand(); try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) { /* до Bot API 7.7 */ } try { tg.setHeaderColor('#0C0B0A'); tg.setBackgroundColor('#0C0B0A'); } catch (e) { /* старые версии Telegram */ } }
   fetch('prices.json?v=' + SCREEN + '&t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(j => {
     if (j._screen !== SCREEN) {  // файлы экрана разных версий: не считаем, просим открыть заново
       $('pick').classList.add('hidden');

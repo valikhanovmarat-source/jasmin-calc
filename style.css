@@ -108,7 +108,8 @@ input.xp{margin:-2px 0 8px;border-color:var(--gold)}
 .total{gap:12px;align-items:baseline}
 .total>span{flex:none}
 .total b{text-align:right;min-width:0;overflow-wrap:anywhere;font-size:20px;line-height:1.25}
-.opt.need{border-color:#e0795f;box-shadow:0 0 0 2px #e0795f55}
+.opt.need,.chips.need,input.need{border-color:#e0795f;box-shadow:0 0 0 2px #e0795f55}
+.chips.need{border:1px solid #e0795f;border-radius:12px;padding:4px}
 .cart .it small.pt,.li small.pt{display:flex;justify-content:space-between;gap:8px}
 .cart .it small.pt span:last-child,.li small.pt span:last-child{white-space:nowrap}
 .nb{white-space:nowrap}
@@ -121,3 +122,7 @@ input.xp{margin:-2px 0 8px;border-color:var(--gold)}
 .cart .it .pts{margin-top:2px}
 .cart .it small.pt>span:last-child,.li small.pt>span:last-child{flex:none}
 .li.hidden{display:none}
+.tabs.hidden{display:none}
+
+.chips.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex-wrap:initial}
+.chips.grid4 button{min-width:0;width:100%;white-space:normal;margin:0;padding:4px 2px;border-radius:12px;font-size:14px}

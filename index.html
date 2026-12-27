@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jasmin Clean</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=13">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -18,6 +18,8 @@
 <!-- менеджер и собственник: список заказов и экран заказа -->
 <section id="mgr" class="hidden"></section>
 <section id="mgro" class="hidden"></section>
+<!-- работник: сверка с заказом и деньги -->
+<section id="wrk" class="hidden"></section>
 <div class="banner hidden" id="fixbar"></div>
 
 <section id="pick">
@@ -39,6 +41,7 @@
 
 <section id="cartbox" class="hidden">
  <h2 id="carttitle">Ваш расчёт</h2>
+ <div class="box hidden" id="oldcalc"><small>Это ваш прошлый расчёт, он не оформлен. Продолжите его или соберите новый.</small><button class="btn ghost sm" id="fresh" type="button">Начать заново</button></div>
  <div class="cart">
   <div id="cart"></div>
   <div id="late"></div>
@@ -50,7 +53,7 @@
  <div id="discbox" class="hidden">
   <h2>Скидка</h2>
   <div class="row2"><label>Сумма скидки<input id="disc" inputmode="numeric" maxlength="7" placeholder="0"></label>
-  <label>Причина<input id="reason" maxlength="100" placeholder="постоянный клиент"></label></div>
+  <label>Причина<input id="reason" maxlength="100" placeholder="постоянный заказчик"></label></div>
  </div>
  <button class="btn ghost" id="more" type="button">Добавить ещё предмет</button>
  <button class="btn" id="send" type="button">Оформить заказ</button>
@@ -73,6 +76,6 @@
 </section>
 
 <p class="note hidden" id="err"></p>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

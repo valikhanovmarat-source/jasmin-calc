@@ -126,3 +126,26 @@ input.xp{margin:-2px 0 8px;border-color:var(--gold)}
 
 .chips.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex-wrap:initial}
 .chips.grid4 button{min-width:0;width:100%;white-space:normal;margin:0;padding:4px 2px;border-radius:12px;font-size:14px}
+
+/* v13: «Заказ выполнен», карточка оплаты с местом под QR, окно работника */
+.stars button{border-radius:14px;min-height:60px;padding:4px 0;font-size:13px;line-height:1.2}
+.stars button span{display:block;font-size:24px;line-height:1.1}
+.box.pay{display:flex;gap:12px;align-items:center}
+.box.pay small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.qr{flex:none;width:64px;height:64px;border:1.5px dashed var(--gold);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--gold);font-weight:600}
+.row .go{color:var(--gold);white-space:nowrap;flex:none}
+.row span.c-pending{white-space:nowrap;flex:none}
+.row small.c-pending{color:var(--st-pending);white-space:normal}
+.row small.c-refused{color:var(--st-refused)}.row small.c-done{color:var(--st-done)}
+.row>span:first-child{min-width:0;overflow-wrap:anywhere}
+.cart .it .ed .chg{display:block;width:max-content;margin-top:6px;padding:7px 16px;border:1.5px solid var(--gold);border-radius:99px;color:var(--gold);font-size:16px;font-weight:600}
+#oldcalc small{color:var(--muted);font-size:14px}
+
+/* v13: раскрытая строка истории, история заказа, поиск, кнопка «Передать» */
+.row small.exp{color:var(--ink);font-size:13px;white-space:normal;margin-top:4px}
+.ev{font-size:13px}.ev .li>div:first-child{flex:none}.ev .evt{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere}
+.find{display:flex;gap:8px;margin:0 0 10px;align-items:stretch}.find input{flex:1;min-width:0;margin:0}.find .btn{width:auto;margin:0;padding:0 18px}
+.li .chg{padding:7px 14px;border:1.5px solid var(--gold);border-radius:99px;background:none;color:var(--gold);font-weight:600}
+.fld+.btn{margin-top:14px}
+.row>span:last-child{flex:none}
+.fld input{color:var(--ink)}

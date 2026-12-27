@@ -529,7 +529,7 @@
     if (d.wday) { WH.day = d.wday; return renderWhen(); }
     if (d.whour) { WH.hour = parseInt(d.whour); return renderWhen(); }
     if (b.id === 'fix') return startFix();
-    if (b.id === 'fixoff') { document.querySelectorAll('.cust').forEach(x => x.classList.remove('hidden')); $('carttitle').textContent = 'Ваш расчёт'; $('discbox').classList.add('hidden'); $('send').textContent = 'Оформить заказ'; $('sendcalc').classList.remove('hidden'); region = D.O.r; FIX = null; return renderMgrOrder(); }
+    if (b.id === 'fixoff') { document.querySelectorAll('.cust').forEach(x => x.classList.remove('hidden')); $('carttitle').textContent = 'Ваш расчёт'; $('discbox').classList.add('hidden'); $('send').textContent = 'Оформить заказ'; region = D.O.r; FIX = null; return renderMgrOrder(); }
     if (d.rq) { const o = D.o; return ask(d.rq === 'move' ? `Попросить менеджера перенести заказ ${o.n}? Он свяжется с вами.` : `Попросить менеджера отменить заказ ${o.n}? Он свяжется с вами.`, () => post({a: 'rq', n: o.n, w: d.rq})); }
     if (d.do === 'hist') return post({a: 'g', n: D.O.n, do: 'hist'});
     if (d.do === 'reopen') { const o = D.O; $('mode').textContent = 'Вернуть в работу'; $('sub').textContent = o.n;
@@ -574,6 +574,9 @@
     P = j; R = P.regions[region];
     $('city').textContent = CITY[region];
     renderServices();
+    if (MODE === 'calc' && Array.isArray(D.I) && D.I.length && !items.length) {  // состав из расчёта в чате
+      try { items = D.I.slice(0, 30); late = !!D.l; orderCalc(); renderCart(); } catch (e) { items = []; late = false; }
+    }
     if (MODE === 'my') return renderMy('order');
     if (MODE === 'g') { $('city').textContent = 'менеджер'; return D.O ? renderMgrOrder() : renderMgr('act'); }
   }).catch(() => toast('Не удалось загрузить цены. Проверьте интернет и откройте экран ещё раз.'));
